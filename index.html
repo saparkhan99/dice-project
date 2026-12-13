@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DICE: Distinct Candidates for Execution and Scorer Training</title>
+  <meta name="description" content="DICE adds learned edits of a frozen generator's proposals for execution and trains the scorer on random edits that are never executed, improving zero-shot closed-loop driving on HUGSIM.">
+  <meta name="author" content="Saparkhan Kassymbekov, Abi Rahman Syamil, Joonhee Lim, Hailemichael Molla Gashaw, Dongsuk Kum">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="DICE: Distinct Candidates for Execution and Scorer Training">
+  <meta property="og:description" content="DICE adds learned edits of a frozen generator's proposals for execution and trains the scorer on random edits that are never executed, improving zero-shot closed-loop driving on HUGSIM.">
+  <meta property="og:url" content="https://saparkhan99.github.io/dice-project/">
+  <meta property="og:image" content="https://saparkhan99.github.io/dice-project/static/images/social_preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="citation_title" content="DICE: Distinct Candidates for Execution and Scorer Training">
+  <meta name="citation_author" content="Kassymbekov, Saparkhan">
+  <meta name="citation_author" content="Syamil, Abi Rahman">
+  <meta name="citation_author" content="Lim, Joonhee">
+  <meta name="citation_author" content="Gashaw, Hailemichael Molla">
+  <meta name="citation_author" content="Kum, Dongsuk">
+  <meta name="citation_publication_date" content="2026">
+  <link rel="icon" type="image/x-icon" href="static/images/favicon.ico">
+  <link rel="stylesheet" href="static/css/bulma.min.css">
+  <link rel="stylesheet" href="static/css/fontawesome.all.min.css">
+  <link rel="stylesheet" href="static/css/index.css">
+  <link rel="stylesheet" href="static/css/dice.css">
+  <script defer src="static/js/fontawesome.all.min.js"></script>
+  <script defer src="static/js/index.js"></script>
+</head>
+<body>
+<main>
+
+  <!-- Title, authors, links -->
+  <section class="hero">
+    <div class="hero-body">
+      <div class="container is-max-desktop has-text-centered">
+        <h1 class="title is-1 publication-title"><span class="dice-name">DICE</span>: Distinct Candidates for<br>Execution and Scorer Training</h1>
+        <div class="is-size-5 publication-authors">
+          <span class="author-block">Saparkhan Kassymbekov<sup>1</sup></span>,
+          <span class="author-block">Abi Rahman Syamil<sup>1</sup></span>,
+          <span class="author-block">Joonhee Lim<sup>1</sup></span>,
+          <span class="author-block">Hailemichael Molla Gashaw<sup>1</sup></span>,
+          <span class="author-block">Dongsuk Kum<sup>1,*</sup></span>
+        </div>
+        <div class="is-size-6 publication-authors">
+          <span class="author-block"><sup>1</sup>Korea Advanced Institute of Science and Technology (KAIST)</span><br>
+          <span class="author-block"><sup>*</sup>Corresponding author</span>
+        </div>
+        <div class="publication-links">
+          <!-- TODO: arXiv link once posted -->
+          <span class="link-block"><a class="button is-rounded is-dark is-soon" aria-disabled="true"><span class="icon"><i class="fas fa-file-pdf"></i></span><span>Paper (soon)</span></a></span>
+          <!-- Code button: re-enable once github.com/saparkhan99/DICE is public
+          <span class="link-block"><a href="https://github.com/saparkhan99/DICE" target="_blank" class="button is-rounded is-dark"><span class="icon"><i class="fab fa-github"></i></span><span>Code</span></a></span>
+          -->
+          <span class="link-block"><a href="#qualitative" class="button is-rounded is-dark"><span class="icon"><i class="fas fa-video"></i></span><span>Videos</span></a></span>
+          <span class="link-block"><a href="#BibTeX" class="button is-rounded is-dark"><span class="icon"><i class="fas fa-quote-right"></i></span><span>BibTeX</span></a></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Teaser: approaching car, DrivoR-IL vs. DrivoR-IL + DICE -->
+  <section class="hero teaser">
+    <div class="container is-max-desktop">
+      <div class="hero-body">
+        <video class="teaser-video" autoplay muted loop playsinline preload="auto" src="static/videos/teaser_approach.mp4"></video>
+        <p class="caption centered">A car approaching in the ego's lane (HUGSIM nuScenes, Hard), zero-shot closed loop. DrivoR-IL, a generate-and-select planner trained by imitation, keeps heading at the car and collides; with DICE, the same planner steers around it and completes the route. Front camera and bird's-eye view with the proposals (blue), learned edits (green) and the executed plan (outlined); sped up after the key moment.</p>
+        <h2 class="subtitle has-text-centered teaser-subtitle"><span class="dice-name">DICE</span> lets a frozen generate-and-select planner avoid collisions in zero-shot closed-loop driving.</h2>
+      </div>
+    </div>
+  </section>
+
+  <!-- Abstract -->
+  <section class="section">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Abstract</h2>
+      <div class="content has-text-justified">
+        <p>Generate-and-select planners propose many candidate trajectories and let a learned scorer execute the best, so when their most likely trajectory goes wrong in closed loop, an alternative can still drive well. In practice, their strong open-loop scores do not carry over to closed-loop driving. We trace this gap to two limitations of the candidates. First, generators offer few good alternatives: trained by imitation, they propose diverse candidates of which many are unsafe; fine-tuned with rewards, they propose safe candidates that collapse onto one behavior. Second, generator and scorer are coupled in both directions: the scorer is trained on the kind of candidates it executes, so it rarely sees the failures it must reject, and candidates optimized toward the scorer inherit its errors.</p>
+        <p>We present DICE (Distinct Candidates for Execution and Scorer Training), which builds different candidates for the two roles around the proposals of a frozen generator. For execution, a lightweight plug-in edit policy, trained with the driving reward relative to each proposal, adds one bounded learned edit per proposal and keeps the original. For scorer training, random edits of the proposals show the scorer the failures it must reject but are never executed: prior mode selectors train on and execute the same random edits, whereas we find that random edits are informative supervision but poor execution candidates, and learned edits the reverse. Since no scorer enters the training of the edit policy either, DICE breaks both directions of the coupling. Trained only on logged NAVSIM data, DICE improves the zero-shot HUGSIM HD-Score of three DrivoR generators, imitation-learned, reward fine-tuned and diffusion-based, by 6.62, 9.35 and 2.64 points and reaches 44.00, the highest among the compared methods.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Motivation -->
+  <section class="section">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Motivation: Performance in Closed-Loop Evaluation</h2>
+      <div class="content has-text-justified">
+        <p>Generate-and-select planners score high on open-loop benchmarks but considerably lower when they drive in closed loop. DrivoR, for instance, reaches 90.66 EPDMS on NAVSIM, yet when it drives HUGSIM's scenarios zero-shot its HD-Score is 35.15 and 286 of its 436 runs end in a collision.</p>
+      </div>
+      <img class="figure tab-small" src="static/images/table_openclosed.svg" alt="Open-loop and closed-loop scores">
+      <p class="caption centered">The same released checkpoints in open loop (NAVSIM-v2 <code>navtest</code>) and zero-shot closed loop (HUGSIM). <sup>&sect;</sup>: our evaluation. Scores &times;100.</p>
+      <div class="content has-text-justified">
+        <p>We trace this gap to two limitations of the candidates. <b>Few good alternatives:</b> a generator trained by imitation offers diverse candidates of which few are good (a; e.g. DrivoR-IL), and one fine-tuned with rewards offers good candidates that are not diverse (b; e.g. DrivoR-RL). <b>Generator&ndash;scorer coupling,</b> in both directions: the scorer is trained on the same kind of candidates it executes, and safe candidates rarely fail, so it sees few of the failures it must reject (c); in turn, candidates optimized toward the learned scorer, during training or at test time, follow its preferences, errors included (d).</p>
+      </div>
+      <img class="figure fig-limit" src="static/images/limitations_2x2.svg" alt="Two limitations of generate-and-select planners">
+      <div class="content has-text-justified">
+        <p>In closed loop, the gap shows up as crashes. Two of our baselines, without DICE:</p>
+      </div>
+      <p class="clip-label"><b>Car stopped in the lane</b> <span>&middot; DrivoR-RL drives into it at 4.75&nbsp;s (HD-Score 4.0; Waymo, Medium)</span></p>
+      <video autoplay muted loop playsinline controls preload="metadata" src="static/videos/stopped_base.mp4"></video>
+      <p class="clip-label"><b>Left turn</b> <span>&middot; DrivoR-IL turns too little and runs off the road at 4.25&nbsp;s (HD-Score 0.0; Waymo, Easy)</span></p>
+      <video autoplay muted loop playsinline controls preload="metadata" src="static/videos/leftturn_base.mp4"></video>
+    </div>
+  </section>
+
+  <!-- Core contribution -->
+  <section class="section">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Core Contribution</h2>
+      <h3 class="title is-4">Methodology Overview</h3>
+      <div class="content has-text-justified">
+        <p>DICE builds distinct candidates for execution and for scorer training around the proposals of a frozen generator, and answers each limitation with its own part:</p>
+        <ul>
+          <li><b>Few good alternatives &rarr; a plug-in edit policy.</b> One cross-attention layer (1.1&nbsp;M parameters) reads each proposal with the scene and stretches it along and across its path, adding one learned edit next to the proposal. It is trained with <b>proposal-relative GRPO</b>, which rewards an edit only for improving on its own proposal under the driving reward, so it repairs weak proposals and spreads strong ones.</li>
+          <li><b>Generator&ndash;scorer coupling &rarr; decoupling in both directions.</b> The scorer learns from random edits, which often fail and are never executed, while the planner executes the learned edits. No scorer enters the training of the edit policy, so the edits do not inherit the scorer's errors.</li>
+        </ul>
+      </div>
+      <img class="figure fig-method" src="static/images/dice_framework.svg" alt="Overview of DICE">
+    </div>
+  </section>
+
+  <!-- Key results -->
+  <section class="section">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Key Experiment Results</h2>
+      <h3 class="title is-4">Baselines</h3>
+      <div class="content has-text-justified">
+        <p>For a controlled comparison, and to study how candidate pools of different shape respond to the edit policy, we build three generators on the same camera-only DrivoR backbone with a frozen DINOv2 ViT-S encoder: <b>DrivoR-Diff</b>, a diffusion generator whose pool is diverse but has few good candidates; <b>DrivoR-RL</b>, fine-tuned with GRPO on the driving reward, whose pool is safe but collapsed; and <b>DrivoR-IL</b>, the released imitation-learned generator, in between. DICE leaves each generator unchanged. For details, please see our arXiv paper.</p>
+      </div>
+
+      <h3 class="title is-4 ablation-title">Quantitative Results</h3>
+      <div class="content has-text-justified">
+        <p>DICE improves all three DrivoR generators in zero-shot closed loop on all 436 HUGSIM scenarios, and DrivoR-RL + DICE reaches the highest HD-Score among the compared methods. All DrivoR models are trained only on NAVSIM.</p>
+      </div>
+      <img class="figure fig-full" src="static/images/table_hugsim.svg" alt="Comparison with state-of-the-art methods on HUGSIM">
+      <p class="caption">Comparison with state-of-the-art methods in zero-shot closed loop on HUGSIM, over all 436 scenarios. <sup>&sect;</sup>: our evaluation of the released code or checkpoints. Scores &times;100; best in bold.</p>
+
+      <h4 class="title is-5 ablation-title">Ablation: Effect of the Edit Policy</h4>
+      <img class="figure tab-abl" src="static/images/table_ablation.svg" alt="Effect of the learned edits">
+      <p class="caption centered">HUGSIM HD-Score of each generator's 64 proposals without and with their 64 learned edits, ranked by the same scorer, trained on proposals, random edits and vocabulary trajectories.</p>
+      <img class="figure fig-abl" src="static/images/pool_quality_diversity.svg" alt="Share of good candidates against spread of each pool">
+      <p class="caption centered">Share of good candidates against spread of the 64 proposals (blue) and of the pool with learned edits (green) on NAVSIM <code>navtest</code>. Labels: HUGSIM HD-Score.</p>
+      <div class="content has-text-justified">
+        <p>With the generator frozen and the scorer fixed, adding the learned edits raises the HD-Score of every generator, so the closed-loop gain comes from the candidates, not from a better scorer. The plot shows why the gains differ: the same edit policy spreads DrivoR-RL's collapsed pool while keeping most of its candidates good, and raises the share of good candidates of DrivoR-IL and DrivoR-Diff at a similar spread. The largest gain appears where the pool was most collapsed.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Qualitative: carousel of baseline (top) / baseline + DICE (bottom) videos -->
+  <section class="section" id="qualitative">
+    <div class="container is-max-desktop">
+      <h2 class="title is-3 has-text-centered">Qualitative Results</h2>
+      <p class="caption centered">In each video, the baseline is on top and a planner with DICE below, from the same start. Videos are sped up after the key moment.</p>
+      <div class="carousel" id="qual-carousel">
+        <div class="slide is-active">
+          <video class="pair-video" muted loop playsinline controls preload="metadata" src="static/videos/pair_stopped.mp4"></video>
+          <p class="clip-label"><b>Car stopped in the lane</b> (Waymo, Medium). DrivoR-RL drives into it (HD-Score 4.0); with DICE it waits behind the car, then passes it and completes the route (95.5).</p>
+        </div>
+        <div class="slide">
+          <video class="pair-video" muted loop playsinline controls preload="metadata" src="static/videos/pair_leftturn.mp4"></video>
+          <p class="clip-label"><b>Left turn</b> (Waymo, Easy). DrivoR-IL turns too little and leaves the road (HD-Score 0.0); DrivoR-RL with DICE, below, completes the turn (89.5).</p>
+        </div>
+        <div class="slide">
+          <video class="pair-video" muted loop playsinline controls preload="metadata" src="static/videos/pair_parked.mp4"></video>
+          <p class="clip-label"><b>Parked car</b> (nuScenes, Medium). DrivoR-IL optimized toward its learned scorer at test time (TOAD) stops behind the car for good (HD-Score 30.1); with DICE, whose edits are trained on the driving reward, it goes around and completes the route (81.3).</p>
+        </div>
+        <div class="carousel-nav">
+          <button class="carousel-btn" type="button" aria-label="Previous video" onclick="qualStep(-1)">&#8249;</button>
+          <span class="carousel-dots"></span>
+          <button class="carousel-btn" type="button" aria-label="Next video" onclick="qualStep(1)">&#8250;</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BibTeX -->
+  <section class="section" id="BibTeX">
+    <div class="container is-max-desktop content">
+      <div class="bibtex-header">
+        <h2 class="title">BibTeX</h2>
+        <button class="copy-bibtex-btn" onclick="copyBibTeX()" title="Copy BibTeX to clipboard"><i class="fas fa-copy"></i> <span class="copy-text">Copy</span></button>
+      </div>
+      <!-- TODO: add the arXiv eprint once posted -->
+      <pre id="bibtex-code"><code>@article{kassymbekov2026dice,
+  title   = {DICE: Distinct Candidates for Execution and Scorer Training},
+  author  = {Saparkhan Kassymbekov and Abi Rahman Syamil and Joonhee Lim and Hailemichael Molla Gashaw and Dongsuk Kum},
+  journal = {arXiv preprint},
+  year    = {2026}
+}</code></pre>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container has-text-centered">
+    <p>This page was built using the <a href="https://github.com/eliahuhorwitz/Academic-project-page-template" target="_blank">Academic Project Page Template</a>, adopted from the <a href="https://nerfies.github.io" target="_blank">Nerfies</a> project page, and is licensed under <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a>.</p>
+  </div>
+</footer>
+</body>
+</html>
